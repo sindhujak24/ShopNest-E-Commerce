@@ -10,6 +10,7 @@ import com.shopnest.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -41,6 +42,7 @@ public class AddressServiceImpl implements AddressService {
     }
 
     @Override
+    @Transactional
     public AddressResponse updateAddress(String userEmail, Long addressId, AddressRequest request) {
         Address address = findOwnedAddressOrThrow(userEmail, addressId);
         address.setLine1(request.getLine1());
@@ -50,6 +52,7 @@ public class AddressServiceImpl implements AddressService {
     }
 
     @Override
+    @Transactional
     public void deleteAddress(String userEmail, Long addressId) {
         Address address = findOwnedAddressOrThrow(userEmail, addressId);
         // Soft delete - see the note on Address.active. Past orders keep

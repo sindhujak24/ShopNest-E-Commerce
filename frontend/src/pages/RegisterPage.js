@@ -17,7 +17,10 @@ export default function RegisterPage() {
       await register(form);
       navigate("/");
     } catch (err) {
-      setError(err.response?.data?.message || "Registration failed");
+      const details = err.response?.data;
+      const fieldError = [details?.fullName, details?.email, details?.password, details?.passwordWithinByteLimit]
+        .find((message) => typeof message === "string");
+      setError(details?.message || fieldError || "Registration failed");
     } finally {
       setLoading(false);
     }
@@ -26,7 +29,7 @@ export default function RegisterPage() {
   return (
     <div className="page page-narrow">
       <h1>Create your account</h1>
-      <p className="eyebrow">Join ShopNest to start shopping.</p>
+      <p className="eyebrow">Join Shopnest to start shopping.</p>
 
       <div className="form-card">
         {error && <div className="form-error">{error}</div>}
@@ -55,7 +58,9 @@ export default function RegisterPage() {
             <input
               className="field"
               type="password"
-              placeholder="Min 6 characters"
+              minLength={12}
+              maxLength={72}
+              placeholder="At least 12 characters"
               value={form.password}
               onChange={(e) => setForm({ ...form, password: e.target.value })}
               required

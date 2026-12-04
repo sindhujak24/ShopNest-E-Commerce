@@ -16,6 +16,9 @@ import com.shopnest.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+
 import java.math.BigDecimal;
 import java.util.List;
 
@@ -29,13 +32,15 @@ public class CartServiceImpl implements CartService {
     private final UserRepository userRepository;
 
     @Override
+    @Transactional(readOnly = true)
     public CartResponse getMyCart(String userEmail) {
         return toResponse(findCartOrThrow(userEmail));
     }
 
     @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public CartResponse addItem(String userEmail, CartItemRequest request) {
-        Cart cart = findCartOrThrow(userEmail);
+        Cart cart = lockCart(userEmail);
         Product product = productRepository.findById(request.getProductId())
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + request.getProductId()));
 
@@ -51,17 +56,18 @@ public class CartServiceImpl implements CartService {
                     return newItem;
                 });
 
-        int newQuantity = item.getQuantity() + request.getQuantity();
+        long newQuantity = (long) item.getQuantity() + request.getQuantity();
         validateStock(product, newQuantity);
-        item.setQuantity(newQuantity);
+        item.setQuantity((int) newQuantity);
         cartItemRepository.save(item);
 
-        return toResponse(findCartOrThrow(userEmail));
+        return toResponse(cart);
     }
 
     @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public CartResponse updateItemQuantity(String userEmail, Long productId, Integer quantity) {
-        Cart cart = findCartOrThrow(userEmail);
+        Cart cart = lockCart(userEmail);
         CartItem item = cartItemRepository.findByCartIdAndProductId(cart.getId(), productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not in cart"));
 
@@ -69,19 +75,31 @@ public class CartServiceImpl implements CartService {
         item.setQuantity(quantity);
         cartItemRepository.save(item);
 
-        return toResponse(findCartOrThrow(userEmail));
+        return toResponse(cart);
     }
 
     @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public CartResponse removeItem(String userEmail, Long productId) {
-        Cart cart = findCartOrThrow(userEmail);
+        Cart cart = lockCart(userEmail);
         CartItem item = cartItemRepository.findByCartIdAndProductId(cart.getId(), productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not in cart"));
         cartItemRepository.delete(item);
-        return toResponse(findCartOrThrow(userEmail));
+        return toResponse(cart);
     }
 
-    private void validateStock(Product product, int requestedQuantity) {
+    private Cart lockCart(String email) {
+        return cartRepository.lockByUserEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("Cart not found"));
+    }
+
+    private void validateStock(Product product, long requestedQuantity) {
+        if (requestedQuantity < 1) {
+            throw new IllegalArgumentException("Quantity must be positive");
+        }
+        if (!product.isActive()) {
+            throw new ResourceNotFoundException("Product is unavailable");
+        }
         if (requestedQuantity > product.getStockQuantity()) {
             throw new InsufficientStockException(
                     "Only " + product.getStockQuantity() + " units of '" + product.getName() + "' are in stock");

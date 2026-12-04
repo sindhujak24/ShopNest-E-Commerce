@@ -59,7 +59,7 @@ export default function ProductDetailPage() {
   return (
     <div className="page">
       <div className="product-detail">
-        <img className="product-detail-image" src={getProductImageUrl(product, 700)} alt={product.name} />
+        <img className="product-detail-image" src={getProductImageUrl(product)} alt={product.name} />
         <div>
           <span className="product-card-category">{product.categoryName}</span>
           <h1>{product.name}</h1>

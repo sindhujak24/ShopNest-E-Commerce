@@ -27,6 +27,9 @@ public class ProductController {
             @RequestParam(required = false) Long categoryId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "12") int size) {
+        if (page < 0 || size < 1 || size > 100 || (keyword != null && keyword.length() > 150)) {
+            throw new IllegalArgumentException("Invalid catalog query");
+        }
         Pageable pageable = PageRequest.of(page, size);
         return ResponseEntity.ok(productService.searchProducts(keyword, categoryId, pageable));
     }

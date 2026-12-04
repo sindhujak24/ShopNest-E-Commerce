@@ -9,12 +9,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
-import java.util.Set;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -31,19 +29,16 @@ class CheckoutIntegrationTest {
 
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
-    @Autowired private RoleRepository roleRepository;
     @Autowired private CategoryRepository categoryRepository;
     @Autowired private ProductRepository productRepository;
-    @Autowired private PasswordEncoder passwordEncoder;
 
     private Product testProduct;
 
     @BeforeEach
     void setUp() {
-        roleRepository.save(new Role("ROLE_CUSTOMER"));
-        roleRepository.save(new Role("ROLE_ADMIN"));
 
-        Category category = categoryRepository.save(new Category(null, "Test Category", "desc"));
+        Category category = categoryRepository.findByNameIgnoreCase("Test Category")
+                .orElseGet(() -> categoryRepository.save(new Category(null, "Test Category", "desc")));
 
         testProduct = new Product();
         testProduct.setName("Test Product");
@@ -61,15 +56,20 @@ class CheckoutIntegrationTest {
         RegisterRequest registerRequest = new RegisterRequest();
         registerRequest.setFullName("Test User");
         registerRequest.setEmail("testuser@example.com");
-        registerRequest.setPassword("password123");
+        registerRequest.setPassword("integration-passphrase");
 
-        String registerResponseJson = mockMvc.perform(post("/api/auth/register")
+        mockMvc.perform(post("/api/auth/register")
                         .contentType("application/json")
                         .content(objectMapper.writeValueAsString(registerRequest)))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
+                .andExpect(status().isCreated());
 
-        String token = objectMapper.readTree(registerResponseJson).get("token").asText();
+        LoginRequest login = new LoginRequest();
+        login.setEmail(registerRequest.getEmail());
+        login.setPassword(registerRequest.getPassword());
+        String loginJson = mockMvc.perform(post("/api/auth/login").contentType("application/json")
+                        .content(objectMapper.writeValueAsString(login)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String token = objectMapper.readTree(loginJson).get("token").asText();
 
         // 2. Add product to cart
         CartItemRequest cartItemRequest = new CartItemRequest();
@@ -126,7 +126,7 @@ class CheckoutIntegrationTest {
         RegisterRequest registerRequest = new RegisterRequest();
         registerRequest.setFullName("Empty Cart User");
         registerRequest.setEmail("emptycart@example.com");
-        registerRequest.setPassword("password123");
+        registerRequest.setPassword("integration-passphrase");
 
         String responseJson = mockMvc.perform(post("/api/auth/register")
                         .contentType("application/json")

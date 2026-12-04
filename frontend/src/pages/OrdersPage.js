@@ -23,7 +23,7 @@ export default function OrdersPage() {
       {orders && orders.length === 0 && (
         <div className="empty-state">
           <h3>No orders yet</h3>
-          <p><Link to="/">Browse the catalog</Link> to place your first order.</p>
+          <p><Link to="/shop">Browse the catalog</Link> to place your first order.</p>
         </div>
       )}
 

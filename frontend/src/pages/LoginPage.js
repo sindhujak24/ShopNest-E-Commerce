@@ -26,7 +26,7 @@ export default function LoginPage() {
   return (
     <div className="page page-narrow">
       <h1>Welcome back</h1>
-      <p className="eyebrow">Log in to your ShopNest account.</p>
+      <p className="eyebrow">Log in to your Shopnest account.</p>
 
       <div className="form-card">
         {error && <div className="form-error">{error}</div>}
@@ -58,7 +58,6 @@ export default function LoginPage() {
       </div>
 
       <p style={{ marginTop: "1rem" }}>No account? <Link to="/register">Register</Link></p>
-      <p className="hint">Admin demo login: admin@shopnest.com / Admin@123</p>
     </div>
   );
 }
