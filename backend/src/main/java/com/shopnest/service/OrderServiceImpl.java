@@ -8,7 +8,11 @@ import com.shopnest.exception.EmptyCartException;
 import com.shopnest.exception.InsufficientStockException;
 import com.shopnest.exception.ResourceNotFoundException;
 import com.shopnest.repository.*;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import lombok.RequiredArgsConstructor;
+import org.springframework.transaction.annotation.Isolation;
+import java.util.Comparator;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,7 +27,7 @@ public class OrderServiceImpl implements OrderService {
     private final OrderRepository orderRepository;
     private final CartRepository cartRepository;
     private final AddressRepository addressRepository;
-    private final ProductRepository productRepository;
+    private final EntityManager entityManager;
     private final UserRepository userRepository;
 
     // @Transactional: everything inside this method either ALL commits or ALL
@@ -31,17 +35,17 @@ public class OrderServiceImpl implements OrderService {
     // for the 3rd item fails, the whole checkout is undone - we never end up
     // with an order that exists but didn't actually reserve stock.
     @Override
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public OrderResponse checkout(String userEmail, CheckoutRequest request) {
-        User user = findUserOrThrow(userEmail);
-        Cart cart = cartRepository.findByUserId(user.getId())
+        Cart cart = cartRepository.lockByUserEmail(userEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("Cart not found"));
 
+        User user = cart.getUser();
         if (cart.getItems().isEmpty()) {
             throw new EmptyCartException("Cannot checkout with an empty cart");
         }
 
-        Address address = addressRepository.findById(request.getAddressId())
+        Address address = addressRepository.findById(request.getAddressId()).filter(Address::isActive)
                 .orElseThrow(() -> new ResourceNotFoundException("Address not found"));
         if (!address.getUser().getId().equals(user.getId())) {
             throw new AccessDeniedException("This address does not belong to you");
@@ -54,8 +58,18 @@ public class OrderServiceImpl implements OrderService {
 
         BigDecimal total = BigDecimal.ZERO;
 
-        for (CartItem cartItem : cart.getItems()) {
+        // All checkouts take product locks in the same order.
+        var lines = cart.getItems().stream()
+                .sorted(Comparator.comparing(line -> line.getProduct().getId())).toList();
+        for (CartItem cartItem : lines) {
             Product product = cartItem.getProduct();
+            entityManager.refresh(product, LockModeType.PESSIMISTIC_WRITE);
+            if (!product.isActive()) {
+                throw new ResourceNotFoundException("Product is unavailable");
+            }
+            if (cartItem.getQuantity() < 1) {
+                throw new IllegalArgumentException("Quantity must be positive");
+            }
 
             // Re-check stock at checkout time, not just at add-to-cart time -
             // stock could have changed since the item was added.
@@ -75,7 +89,6 @@ public class OrderServiceImpl implements OrderService {
 
             // Decrement stock
             product.setStockQuantity(product.getStockQuantity() - cartItem.getQuantity());
-            productRepository.save(product);
         }
 
         order.setTotalAmount(total);

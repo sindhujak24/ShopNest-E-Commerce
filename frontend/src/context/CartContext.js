@@ -10,6 +10,11 @@ const CartContext = createContext(null);
 
 export function CartProvider({ children }) {
   const { user } = useAuth();
+  // A late response from a previous account can only update its unmounted provider.
+  return <AccountCartProvider key={user?.id ?? "guest"} user={user}>{children}</AccountCartProvider>;
+}
+
+function AccountCartProvider({ user, children }) {
   const [cart, setCart] = useState(null);
   const [bump, setBump] = useState(false); // triggers the badge "pop" animation
 

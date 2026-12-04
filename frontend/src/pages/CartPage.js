@@ -34,7 +34,7 @@ export default function CartPage() {
       {cart.items.length === 0 && (
         <div className="empty-state">
           <h3>Your cart is empty</h3>
-          <p><Link to="/">Browse the catalog</Link> to find something you like.</p>
+          <p><Link to="/shop">Browse the catalog</Link> to find something you like.</p>
         </div>
       )}
 
@@ -42,7 +42,7 @@ export default function CartPage() {
         <div key={item.id} className="line-item">
           <img
             className="line-item-thumb"
-            src={getProductImageUrl({ id: item.productId })}
+            src={getProductImageUrl(item)}
             alt={item.productName}
           />
           <div className="line-item-body">

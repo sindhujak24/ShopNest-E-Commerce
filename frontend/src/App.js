@@ -10,7 +10,7 @@ function App() {
       <AuthProvider>
         <CartProvider>
           <Navbar />
-          <AppRoutes />
+          <main id="main-content" tabIndex={-1}><AppRoutes /></main>
         </CartProvider>
       </AuthProvider>
     </BrowserRouter>

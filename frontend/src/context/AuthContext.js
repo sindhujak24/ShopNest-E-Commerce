@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { login as loginApi, register as registerApi } from "../services/authService";
 
 // React Context holds the logged-in user's info + token in memory and
@@ -8,19 +8,37 @@ const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => {
-    const stored = localStorage.getItem("shopnest_user");
-    return stored ? JSON.parse(stored) : null;
+    localStorage.removeItem("shopnest_token");
+    localStorage.removeItem("shopnest_user");
+    const stored = sessionStorage.getItem("shopnest_user");
+    try {
+      return stored && sessionStorage.getItem("shopnest_token") ? JSON.parse(stored) : null;
+    } catch {
+      sessionStorage.removeItem("shopnest_token");
+      sessionStorage.removeItem("shopnest_user");
+      return null;
+    }
   });
 
+  useEffect(() => {
+    const syncSession = () => {
+      if (!sessionStorage.getItem("shopnest_token")) setUser(null);
+    };
+    window.addEventListener("commerce-session-expired", syncSession);
+    return () => {
+      window.removeEventListener("commerce-session-expired", syncSession);
+    };
+  }, []);
+
   const persistSession = (response) => {
-    localStorage.setItem("shopnest_token", response.token);
+    sessionStorage.setItem("shopnest_token", response.token);
     const userInfo = {
       id: response.id,
       email: response.email,
       fullName: response.fullName,
       roles: response.roles,
     };
-    localStorage.setItem("shopnest_user", JSON.stringify(userInfo));
+    sessionStorage.setItem("shopnest_user", JSON.stringify(userInfo));
     setUser(userInfo);
     return userInfo;
   };
@@ -36,8 +54,8 @@ export function AuthProvider({ children }) {
   };
 
   const logout = () => {
-    localStorage.removeItem("shopnest_token");
-    localStorage.removeItem("shopnest_user");
+    sessionStorage.removeItem("shopnest_token");
+    sessionStorage.removeItem("shopnest_user");
     setUser(null);
   };
 

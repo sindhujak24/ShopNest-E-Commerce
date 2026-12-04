@@ -1,94 +1,51 @@
-# ShopNest
+# Shopnest
 
-Full-stack e-commerce final-year project: Spring Boot (Java 21) + React + MySQL, JWT auth, role-based
-authorization, cart/checkout, and an admin dashboard.
+Shopnest is a full-stack e-commerce portfolio project built with Java 21, Spring Boot, React and MySQL. A customer can browse the catalog, save a delivery address and place an order. An administrator can see that same order, change its status and check inventory.
 
-## Features
+![Shopnest storefront with the Reading Desk collection](docs/images/storefront.webp)
 
-**Customer:** register/login (JWT), browse/search/filter/paginate products, cart, saved addresses,
-checkout, order history with status tracking.
-**Admin:** product & category CRUD, view all users, view all orders, update order status.
+## Run it locally
 
-## Structure
+Follow the [setup guide](docs/SETUP.md) to create the database, start both services and provision the administrator. For the default development setup, open the [storefront](http://localhost:3000/) or [admin orders](http://localhost:3000/admin?section=orders). These links work on the computer running the app.
 
-```
-shopnest/
-├── backend/    Spring Boot REST API (Maven)
-├── frontend/   React app (Create React App)
-└── docs/       API docs, workflows, project report, interview prep, resume, troubleshooting
-```
+The standard admin email is `admin@shopnest.example`. Set a private password once during setup and sign in through the same login page as customers. Both views must use the same API and database.
 
-Backend packages (`backend/src/main/java/com/shopnest/`): `controller/`, `service/`, `repository/`,
-`entity/`, `dto/`, `exception/`, `security/`, `config/`, `util/` — each has a `package-info.java`
-explaining its role.
+## What to try
 
-## Running the backend
+| As a customer | As an administrator |
+| --- | --- |
+| Search and filter products, open a product and add it to the cart. | Search the inventory, check stock, add a product or deactivate it. |
+| Save an address, check out and open the order receipt. | Open Orders to find the receipt ID and update its status. |
+| Reopen the order to see the new status and the price paid at checkout. | Browse categories and registered users. |
 
-1. Install JDK 21 and MySQL 8.
-2. Edit `backend/src/main/resources/application.properties` and set your MySQL `username`/`password`.
-   The database itself (`shopnest_db`) is created automatically on first run.
-3. From `backend/`:
-   ```
-   mvn spring-boot:run
-   ```
-4. API runs at `http://localhost:8080`. On first run, `DataSeeder` automatically creates:
-   - Roles `ROLE_CUSTOMER` and `ROLE_ADMIN`
-   - An admin account: **admin@shopnest.com / Admin@123**
-   - 3 sample categories and 6 sample products
+![Shopnest admin inventory with product photos and stock levels](docs/images/inventory.webp)
 
-## Running the frontend
+## How an order goes through the system
 
-1. Install Node.js 20+.
-2. From `frontend/`:
-   ```
-   npm install
-   npm start
-   ```
-3. App runs at `http://localhost:3000`.
+React sends the cart owner's token and selected address ID to `POST /api/orders/checkout`. Spring Security authenticates the request. The order service checks address ownership and stock, records the purchase price on each order item, updates inventory and clears the cart in one transaction. The admin dashboard reads persisted orders through `GET /api/admin/orders`. Its Orders tab refreshes while visible and includes a manual refresh button.
 
-## Running tests
+| Directory | Responsibility |
+| --- | --- |
+| [backend](backend/) | HTTP controllers and DTOs, service-layer rules, JPA repositories and entities, JWT and authorization configuration. |
+| [frontend](frontend/) | React Router pages, auth and cart context, shared components and Axios services. |
+| [docs](docs/) | Setup instructions, API reference, workflows and interview notes. |
 
-From `backend/`:
-```
-mvn test
-```
-Runs both the unit tests (Mockito, mocked repositories) and the integration test (MockMvc + H2,
-full register → cart → checkout HTTP flow).
+MySQL holds users, roles and their join table, categories and products, addresses, carts and cart items, and orders and order items. A cart item follows the current catalog price. An order item keeps the price at purchase.
 
-## Environment variables / config
+## Portfolio contributions and attribution
 
-All config lives in `application.properties` for simplicity (appropriate for a college project):
-`spring.datasource.*` (MySQL connection), `jwt.secret` and `jwt.expiration-ms` (change the secret
-before any real deployment).
+This edition extends the existing ShopNest application. The original repository supplied the commerce model, REST services, React app and initial tests. The portfolio changes include the reading-desk storefront, local product imagery, searchable inventory, order refresh in the admin dashboard, tighter authorization and session handling, transactional stock checks and regression coverage. The Git history retains the upstream commit. [Original ShopNest repository](https://github.com/Meet-ux/ShopNest-Full-Stack-E-Commerce-Platform)
 
-## Documentation
+## Verification and scope
 
-- [`docs/API_DOCS.md`](docs/API_DOCS.md) — complete API reference
-- [`docs/WORKFLOWS.md`](docs/WORKFLOWS.md) — registration/login/cart/checkout/order flows explained
-- [`docs/PROJECT_REPORT.md`](docs/PROJECT_REPORT.md) — final-year report structure, ready to expand
-- [`docs/INTERVIEW_PREP.md`](docs/INTERVIEW_PREP.md) — Q&A and "tell me about your project" answers
-- [`docs/RESUME.md`](docs/RESUME.md) — resume bullets, GitHub/LinkedIn descriptions
-- [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) — common setup/runtime errors and fixes
+Run `mvn test` in `backend/`. In `frontend/`, run `npm ci`, `npm test -- --watchAll=false --runInBand` and `npm run build`. The backend tests cover registration, checkout, access controls, concurrent attempts to buy the last item and administrator provisioning. The default integration suite uses H2. The setup guide includes a MySQL walkthrough.
 
-## Database
+Checkout records a demo purchase. Payment processing and shipment tracking are outside this edition. Cancellation changes the order status without restocking. Read the [security review](docs/SECURITY_REVIEW.md) before hosting.
 
-MySQL, 10 tables: `users`, `roles`, `user_roles`, `categories`, `products`, `addresses`, `carts`,
-`cart_items`, `orders`, `order_items`. Key design decisions (why `cart_items`/`order_items` are real
-entities, why `order_items.unit_price` snapshots the price at purchase time, how the one-to-one
-`users`↔`carts` is enforced) are covered in `docs/INTERVIEW_PREP.md` under "Database".
+## More documentation
 
-## Screenshots
-
-*(Add screenshots here once you've run the app — Products page, Cart, Checkout, Admin Dashboard.)*
-
-## Future enhancements
-
-Real payment gateway integration, email notifications, product reviews/ratings, automatic stock
-restoration on order cancellation, refresh tokens, pagination on admin list views.
-
-## Sample login accounts
-
-| Role | Email | Password |
-|---|---|---|
-| Admin | admin@shopnest.com | Admin@123 |
-| Customer | *(register your own via the app)* | — |
+- [Setup and customer-to-admin demo](docs/SETUP.md)
+- [REST API](docs/API_DOCS.md) and [request workflows](docs/WORKFLOWS.md)
+- [Architecture and database design](docs/PROJECT_REPORT.md)
+- [Troubleshooting](docs/TROUBLESHOOTING.md)
+- [Interview preparation](docs/INTERVIEW_PREP.md) and [resume wording](docs/RESUME.md)

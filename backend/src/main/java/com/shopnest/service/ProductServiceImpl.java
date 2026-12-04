@@ -30,7 +30,11 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public ProductResponse getProductById(Long id) {
-        return toResponse(findProductOrThrow(id));
+        Product product = findProductOrThrow(id);
+        if (!product.isActive()) {
+            throw new ResourceNotFoundException("Product is unavailable");
+        }
+        return toResponse(product);
     }
 
     @Override

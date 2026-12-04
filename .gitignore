@@ -4,7 +4,10 @@ backend/.mvn/
 backend/*.iml
 *.class
 # Spring Boot configuration with secrets
-src/main/resources/application.properties
+/backend/src/main/resources/application.properties
+.env
+.env.*
+!.env.example
 # IDE
 .idea/
 *.iml

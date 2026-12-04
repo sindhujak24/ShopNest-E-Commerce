@@ -17,7 +17,7 @@ Public. Creates a customer account and immediately logs them in.
 
 **Request body**
 ```json
-{ "fullName": "Meet Patil", "email": "meet@example.com", "password": "password123" }
+{ "fullName": "Demo Shopper", "email": "shopper@example.test", "password": "example-passphrase" }
 ```
 **Response `201 Created`**
 ```json
@@ -25,8 +25,8 @@ Public. Creates a customer account and immediately logs them in.
   "token": "eyJhbGciOi...",
   "type": "Bearer",
   "id": 3,
-  "email": "meet@example.com",
-  "fullName": "Meet Patil",
+  "email": "shopper@example.test",
+  "fullName": "Demo Shopper",
   "roles": ["ROLE_CUSTOMER"]
 }
 ```
@@ -37,7 +37,7 @@ Public.
 
 **Request body**
 ```json
-{ "email": "meet@example.com", "password": "password123" }
+{ "email": "shopper@example.test", "password": "example-passphrase" }
 ```
 **Response `200 OK`** — same shape as register.
 **Errors:** `401` invalid email or password.
@@ -186,5 +186,5 @@ Every error (except validation errors) returns:
 ```
 Validation errors (`400` from `@Valid` failures) return a field→message map instead:
 ```json
-{ "email": "Email must be valid", "password": "Password must be at least 6 characters" }
+{ "email": "Email must be valid", "password": "Use 12 to 72 characters for your password" }
 ```

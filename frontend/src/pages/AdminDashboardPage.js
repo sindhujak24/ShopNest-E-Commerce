@@ -1,95 +1,28 @@
 import { useEffect, useState } from "react";
-import { getProducts, createProduct, deleteProduct } from "../services/productService";
+import { useSearchParams } from "react-router-dom";
+import Inventory from "./Inventory";
 import { getCategories, createCategory } from "../services/categoryService";
 import { getAllUsers, getAllOrders, updateOrderStatus } from "../services/adminService";
 
-const TABS = ["Products", "Categories", "Orders", "Users"];
+const TABS = ["Inventory", "Categories", "Orders", "Users"];
 const STATUSES = ["PENDING", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED"];
 
 export default function AdminDashboardPage() {
-  const [tab, setTab] = useState("Products");
+  const [params, setParams] = useSearchParams();
+  const tab = TABS.find(name => name.toLowerCase() === params.get("section")) || "Inventory";
 
   return (
-    <div className="page">
-      <h1>Admin Dashboard</h1>
-      <div className="admin-tabs">
-        {TABS.map((t) => (
-          <button
-            key={t}
-            className={`admin-tab ${tab === t ? "active" : ""}`}
-            onClick={() => setTab(t)}
-          >
-            {t}
-          </button>
-        ))}
+    <div className="page admin-page">
+      <div className="admin-heading">
+        <h1>{tab}</h1>
+        <select className="status-select" aria-label="Admin section" value={tab} onChange={e => setParams({ section: e.target.value.toLowerCase() })}>
+          {TABS.map(name => <option key={name}>{name}</option>)}
+        </select>
       </div>
-
-      {tab === "Products" && <ProductsTab />}
+      {tab === "Inventory" && <Inventory />}
       {tab === "Categories" && <CategoriesTab />}
       {tab === "Orders" && <OrdersTab />}
       {tab === "Users" && <UsersTab />}
-    </div>
-  );
-}
-
-function ProductsTab() {
-  const [products, setProducts] = useState([]);
-  const [categories, setCategories] = useState([]);
-  const [form, setForm] = useState({ name: "", description: "", price: "", stockQuantity: "", categoryId: "" });
-  const [error, setError] = useState("");
-
-  const load = () => {
-    getProducts({ size: 100 }).then((data) => setProducts(data.content)).catch(() => {});
-    getCategories().then(setCategories).catch(() => {});
-  };
-
-  useEffect(load, []);
-
-  const handleCreate = async (e) => {
-    e.preventDefault();
-    setError("");
-    try {
-      await createProduct({ ...form, price: Number(form.price), stockQuantity: Number(form.stockQuantity), categoryId: Number(form.categoryId) });
-      setForm({ name: "", description: "", price: "", stockQuantity: "", categoryId: "" });
-      load();
-    } catch (err) {
-      setError(err.response?.data?.message || "Could not create product");
-    }
-  };
-
-  const handleDelete = async (id) => {
-    await deleteProduct(id);
-    load();
-  };
-
-  return (
-    <div>
-      <form onSubmit={handleCreate} className="admin-form">
-        <input className="field" placeholder="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
-        <input className="field" placeholder="Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-        <input className="field" placeholder="Price" type="number" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} required />
-        <input className="field" placeholder="Stock" type="number" value={form.stockQuantity} onChange={(e) => setForm({ ...form, stockQuantity: e.target.value })} required />
-        <select className="field" value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: e.target.value })} required>
-          <option value="">Category</option>
-          {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
-        <button type="submit" className="btn btn-primary">Add Product</button>
-      </form>
-      {error && <div className="form-error">{error}</div>}
-
-      <table className="data-table">
-        <thead>
-          <tr><th>Name</th><th>Category</th><th>Price</th><th>Stock</th><th></th></tr>
-        </thead>
-        <tbody>
-          {products.map((p) => (
-            <tr key={p.id}>
-              <td>{p.name}</td><td>{p.categoryName}</td><td>Rs. {p.price}</td><td>{p.stockQuantity}</td>
-              <td><button className="btn btn-danger btn-sm" onClick={() => handleDelete(p.id)}>Delete</button></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
     </div>
   );
 }
@@ -100,7 +33,7 @@ function CategoriesTab() {
   const [error, setError] = useState("");
 
   const load = () => getCategories().then(setCategories).catch(() => {});
-  useEffect(load, []);
+  useEffect(() => { load(); }, []);
 
   const handleCreate = async (e) => {
     e.preventDefault();
@@ -133,33 +66,72 @@ function CategoriesTab() {
 }
 
 function OrdersTab() {
-  const [orders, setOrders] = useState([]);
+  const [orders, setOrders] = useState(null);
+  const [revision, setRevision] = useState(0);
+  const [loadError, setLoadError] = useState("");
+  const [saveError, setSaveError] = useState("");
+  const [saving, setSaving] = useState(null);
 
-  const load = () => getAllOrders().then(setOrders).catch(() => {});
-  useEffect(load, []);
+  useEffect(() => {
+    let active = true;
+    let loading = false;
+    async function refresh() {
+      if (loading || document.visibilityState === "hidden") return;
+      loading = true;
+      try {
+        const rows = await getAllOrders();
+        if (active) {
+          setOrders([...rows].sort((left, right) => right.id - left.id));
+          setLoadError("");
+        }
+      } catch {
+        if (active) setLoadError("Could not refresh orders. Use Refresh orders to retry.");
+      } finally {
+        loading = false;
+      }
+    }
+    refresh();
+    const timer = window.setInterval(refresh, 10000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [revision]);
 
-  const handleStatusChange = async (orderId, status) => {
-    await updateOrderStatus(orderId, status);
-    load();
-  };
+  async function changeStatus(id, status) {
+    setSaving(id);
+    setSaveError("");
+    try {
+      await updateOrderStatus(id, status);
+      setRevision(value => value + 1);
+    } catch {
+      setSaveError("Could not update the order status. Try again.");
+    } finally {
+      setSaving(null);
+    }
+  }
 
   return (
-    <table className="data-table">
-      <thead><tr><th>Order</th><th>Total</th><th>Status</th></tr></thead>
-      <tbody>
-        {orders.map((o) => (
-          <tr key={o.id}>
-            <td>#{o.id}</td>
-            <td>Rs. {o.totalAmount}</td>
-            <td>
-              <select className="status-select" value={o.status} onChange={(e) => handleStatusChange(o.id, e.target.value)}>
-                {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
-              </select>
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <section aria-label="Order management">
+      <button className="btn btn-secondary" onClick={() => setRevision(value => value + 1)}>Refresh orders</button>
+      {loadError && <p role="alert">{loadError}</p>}
+      {saveError && <p role="alert">{saveError}</p>}
+      {!orders && !loadError && <p role="status">Loading orders…</p>}
+      {orders?.length === 0 && !loadError && <p>No orders have been placed yet.</p>}
+      {orders?.length > 0 && <table className="data-table">
+        <thead><tr><th>Order</th><th>Total</th><th>Status</th></tr></thead>
+        <tbody>{orders.map(order => <tr key={order.id}>
+          <td>#{order.id}</td>
+          <td>Rs. {order.totalAmount}</td>
+          <td><select className="status-select" aria-label={"Status for order " + order.id}
+            disabled={saving !== null} value={order.status} onChange={e => changeStatus(order.id, e.target.value)}>
+            {STATUSES.map(status => <option key={status}>{status}</option>)}
+          </select></td>
+        </tr>)}</tbody>
+      </table>}
+    </section>
   );
 }
 

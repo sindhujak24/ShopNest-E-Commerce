@@ -3,7 +3,7 @@
 ## "Tell me about your project"
 
 **60 seconds:**
-"ShopNest is a full-stack e-commerce app I built as my final year project — Spring Boot REST API on the backend, React on the frontend, MySQL for the database. Customers can browse and search products, add them to a cart, save addresses, and check out to place an order. There's JWT-based authentication with two roles — customers and admins — and admins get a dashboard to manage products, categories, and update order status. I focused on getting the architecture right: a clean layered backend, DTOs so I'm not exposing entities directly, proper database relationships, and global exception handling — rather than piling on features I couldn't explain."
+"I extended an existing ShopNest store as an entry-level portfolio project. Its Spring Boot API, React client and MySQL model gave me a working purchase flow to trace. My edition adds a reading-desk storefront and a searchable admin inventory. One change I can demonstrate is the orders view. A customer places an order, the admin finds the same ID and updates its status, and the customer sees that change. I can walk through the API calls and the regression tests that cover stock and access control."
 
 **2 minutes:** Add — the layered architecture (Controller → Service → Repository), the ten-table schema and why cart_items/order_items exist as real entities with a quantity column rather than plain many-to-many, and that order_items snapshots the price at purchase time so historic orders don't change if a product's price changes later.
 
@@ -56,7 +56,7 @@ See `docs/WORKFLOWS.md` — in short: find or create a `CartItem` for that produ
 Checkout touches four things — the cart, several products' stock, a new order, and several order items. If stock update for the 3rd item fails after the order was already partially built, without a transaction we'd be left with a broken half-created order and no way to know which items were actually reserved. `@Transactional` makes the whole method atomic: it all commits, or none of it does.
 
 **Q: What did you find hardest to get right?**
-A fair answer: making the stock check happen twice — once optimistically when adding to cart, and again authoritatively at checkout — since stock can change between those two moments if multiple users are shopping concurrently. (True answer for any project of this kind; don't memorize word-for-word, explain it in your own terms.)
+Choose an issue you verified yourself. For example, show how two shoppers can have the last unit in their carts, then explain where checkout locks stock and how the concurrent-purchase test checks the outcome.
 
 ## Testing
 
@@ -69,6 +69,6 @@ Unit test: service-layer business logic with mocked dependencies (validation rul
 ## Common "what would you do differently" answers
 
 - Add pagination to admin order/user lists once data grows.
-- Restore stock automatically on order cancellation (currently a manual admin action).
-- Add refresh tokens instead of a single long-lived JWT.
+- Define a restocking policy when implementing order cancellation.
+- Add a refresh-token flow if the application needs longer sessions.
 - Move from manual entity↔DTO mapping to MapStruct if the project grew larger.

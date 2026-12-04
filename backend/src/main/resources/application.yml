@@ -1,0 +1,19 @@
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: ${DB_DDL_MODE:validate}
+  jackson:
+    deserialization:
+      accept-float-as-int: false
+jwt:
+  secret: ${JWT_SECRET}
+  expiration-ms: ${JWT_TTL_MS:900000}
+app:
+  frontend-origin: ${FRONTEND_ORIGIN:http://localhost:3000}
+  bootstrap-admin-email: ${BOOTSTRAP_ADMIN_EMAIL:}
+  bootstrap-admin-password: ${BOOTSTRAP_ADMIN_PASSWORD:}
+  demo-catalog: ${DEMO_CATALOG:false}

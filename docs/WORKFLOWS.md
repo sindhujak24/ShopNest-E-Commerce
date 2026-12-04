@@ -3,12 +3,12 @@
 ## Registration
 1. React `RegisterPage` collects fullName/email/password, calls `authService.register()`.
 2. `POST /api/auth/register` hits `AuthController.register()`.
-3. `@Valid` checks the DTO (blank fields, email format, password length ≥ 6) — fails fast with a `400` before touching the database.
+3. `@Valid` checks the DTO (blank fields, email format, password length of at least 12 characters within 72 UTF-8 bytes) — fails fast with a `400` before touching the database.
 4. `AuthServiceImpl.register()`: checks `UserRepository.existsByEmail()` — throws `DuplicateResourceException` (409) if taken.
 5. `PasswordEncoder.encode()` (BCrypt) hashes the password. The raw password is never stored or logged.
 6. User saved with `ROLE_CUSTOMER`; an empty `Cart` is created for them in the same call.
 7. `JwtUtil.generateToken()` issues a signed JWT.
-8. Response returns the token + user info. React's `AuthContext` stores the token in `localStorage` and the user is now "logged in".
+8. Response returns the token + user info. React's `AuthContext` stores the token in per-tab `sessionStorage` and the user is now "logged in".
 
 ## Login
 1. React `LoginPage` submits email/password.
@@ -19,10 +19,10 @@
 6. Every subsequent request attaches `Authorization: Bearer <token>` via the Axios interceptor in `services/api.js`.
 
 ## Product management (admin)
-1. Admin Dashboard → Products tab submits the create-product form.
+1. Admin Dashboard → Inventory tab submits the create-product form.
 2. `POST /api/products` — `SecurityConfig` requires `ROLE_ADMIN` for this method+path before the request even reaches the controller.
 3. `ProductServiceImpl.createProduct()` looks up the `Category` (404 if invalid), builds and saves the `Product`.
-4. React reloads the product list from `GET /products`.
+4. React reloads the product list from `GET /api/products`.
 
 ## Add to cart
 1. On `ProductDetailPage`, clicking "Add to Cart" calls `POST /api/cart/items` with `{ productId, quantity }`.
@@ -41,7 +41,8 @@
 3. Response returns the created order. React redirects to the order detail page.
 4. **Why this must be transactional:** if stock decrement for the 4th item fails partway through, we cannot end up with an `Order` that was saved but didn't actually reserve stock for every item. `@Transactional` guarantees atomicity here — this is one of the most common interview questions about this project.
 
-## Order status lifecycle (admin)
-`PENDING → CONFIRMED → SHIPPED → DELIVERED`, or `CANCELLED` at any point (cancellation logic here is a simple status flip — for a real store you'd also restore stock on cancellation, noted as a Future Enhancement).
+## Order tracking
 
-Admin Dashboard → Orders tab → dropdown calls `PUT /api/admin/orders/{id}/status`. `OrderServiceImpl.updateOrderStatus()` validates the string against the `OrderStatus` enum (`IllegalArgumentException` → handled as 400 if invalid) before saving.
+The customer's receipt reads `GET /api/orders/{id}`. The admin Orders tab reads `GET /api/admin/orders` from the same backend. It reloads when the tab becomes visible, polls every ten seconds while visible and has a **Refresh orders** button.
+
+`PUT /api/admin/orders/{id}/status` accepts PENDING, CONFIRMED, SHIPPED, DELIVERED or CANCELLED. The service checks the supplied value against the enum. An administrator can select any supported status. Changing the status to CANCELLED leaves stock quantities as they were.
